@@ -1,0 +1,4 @@
+fastapi
+uvicorn
+python-multipart
+pulp==2.9.0

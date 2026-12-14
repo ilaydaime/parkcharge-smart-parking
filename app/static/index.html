@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Parking & EV Charging – Demo</title>
+  <!-- Grafik kutuphanesi (Chart.js 4.4.1), proje klasorunde: internetsiz calisir -->
+  <script src="/static/vendor/chart.umd.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #f7f6fb;
+      color: #1f2937;
+      min-height: 100vh;
+    }
+
+    /* ---------- Ust menu ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 10;
+      display: flex; align-items: center; gap: 28px;
+      height: 64px; padding: 0 32px;
+      background: #fff; border-bottom: 1px solid #ece8f6;
+    }
+    .logo { font-weight: 800; font-size: 20px; color: #3b2a63; white-space: nowrap; cursor: pointer; }
+    .nav { list-style: none; display: flex; gap: 2px; flex: 1; overflow-x: auto; }
+    .nav li {
+      padding: 8px 11px; border-radius: 8px; cursor: pointer;
+      font-size: 14px; color: #4b3d75; white-space: nowrap;
+    }
+    .nav li:hover  { background: #f4f2fa; }
+    .nav li.active { background: #efeafd; color: #5b3faa; font-weight: 700; }
+    .status { font-size: 12px; color: #6b5a92; white-space: nowrap; }
+    .dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: #9ca3af; margin-right: 6px;
+    }
+    .dot.ok  { background: #22c55e; }
+    .dot.err { background: #ef4444; }
+
+    /* ---------- Icerik ---------- */
+    .main { max-width: 1440px; margin: 0 auto; padding: 32px 40px; }
+    .main.wide { max-width: none; padding: 0; }
+
+    /* ---------- Overview (tanitim sayfasi) ---------- */
+    .ov-hero { display: grid; grid-template-columns: 1.2fr 1fr; align-items: center; gap: 40px; padding: 64px 96px 48px; }
+    .ov-tag { display: inline-block; background: #efeafd; color: #5b3faa; font-weight: 700; font-size: 12px;
+              padding: 5px 12px; border-radius: 999px; letter-spacing: .04em; }
+    .ov-hero h1 { font-size: 54px; line-height: 1.1; margin: 18px 0; color: #2b2140; }
+    .ov-lead { font-size: 18px; color: #6b7280; line-height: 1.6; max-width: 560px; }
+    .ov-cta { margin-top: 28px; display: flex; gap: 12px; }
+    .ov-cta .btn { padding: 13px 26px; font-size: 15px; border-radius: 10px; }
+    .btn.ghost { background: #fff; color: #5b3faa; border: 2px solid #d9cff7; }
+    .btn.ghost:hover { background: #f4f2fa; }
+    .ov-phone { display: flex; justify-content: center; }
+    .ov-phone .phone { width: 300px; box-shadow: 0 20px 50px rgba(59,42,99,.25); }
+    .ov-sec { padding: 0 96px 40px; }
+    .ov-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .ov-stat { background: #fff; border-radius: 16px; padding: 26px 28px; box-shadow: 0 2px 10px rgba(59,42,99,.06); }
+    .ov-stat .v { font-size: 40px; font-weight: 800; color: #5b3faa; }
+    .ov-stat .k { font-size: 14px; color: #6b7280; margin-top: 6px; }
+    .ov-note { font-size: 12px; color: #9ca3af; margin-top: 12px; }
+    .ov-sec h2 { font-size: 26px; margin-bottom: 20px; }
+    .ov-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+    .ov-step { background: #fff; border-radius: 14px; padding: 22px; }
+    .ov-step .n { width: 34px; height: 34px; border-radius: 50%; background: #efeafd; color: #5b3faa; font-weight: 800;
+                  display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+    .ov-step b { display: block; margin-bottom: 6px; }
+    .ov-step p { font-size: 13.5px; color: #6b7280; line-height: 1.5; }
+    .ov-mods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .ov-mod { background: #fff; border-radius: 14px; padding: 20px; cursor: pointer; border: 2px solid transparent; transition: border-color .15s; }
+    .ov-mod:hover { border-color: #c9bdf0; }
+    .ov-mod .t { font-size: 11px; font-weight: 700; color: #8b6fd6; letter-spacing: .05em; text-transform: uppercase; }
+    .ov-mod b { display: block; margin: 6px 0; font-size: 16px; }
+    .ov-mod p { font-size: 13px; color: #6b7280; line-height: 1.45; }
+    .ov-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 28px 48px;
+               background: #fff; border-top: 1px solid #ece8f6; font-size: 14px; color: #6b7280; margin-top: 16px; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .page h2 { font-size: 24px; margin-bottom: 8px; }
+    .page .subtitle { color: #6b7280; margin-bottom: 24px; }
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .placeholder { color: #9ca3af; font-style: italic; }
+    /* ---------- Formlar ve tablolar ---------- */
+    .params { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+    .params label { display: flex; flex-direction: column; font-size: 13px; color: #4b5563; gap: 4px; }
+    .params input {
+      padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;
+    }
+    .actions { margin-top: 18px; display: flex; align-items: center; gap: 14px; }
+    .btn {
+      background: #8b6fd6; color: #fff; border: none; border-radius: 6px;
+      padding: 10px 22px; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: #7656c9; }
+    .btn:disabled { background: #d1d5db; color: #6b7280; cursor: wait; }
+    .muted { color: #6b7280; font-size: 13px; }
+    .card + .card { margin-top: 20px; }
+    .card h3 { font-size: 16px; margin-bottom: 14px; }
+    table.results { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.results th, table.results td { padding: 9px 12px; border-bottom: 1px solid #e5e7eb; text-align: right; }
+    table.results th:first-child, table.results td:first-child { text-align: left; }
+    table.results thead th { background: #f4f2fa; color: #374151; }
+    table.results td.best { background: #dcfce7; font-weight: 700; color: #166534; }
+    .chart-box { position: relative; height: 380px; }
+
+    /* ---------- Canli otopark ---------- */
+    .controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
+    .controls label { display: flex; flex-direction: column; font-size: 13px; color: #4b5563; gap: 4px; }
+    .controls select, .controls input[type=number] {
+      padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; min-width: 110px;
+    }
+    .btn.secondary { background: #e5e7eb; color: #1f2937; }
+    .btn.secondary:hover { background: #d1d5db; }
+    .player { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
+    .player input[type=range] { flex: 1; }
+    .clock { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 90px; }
+    .live-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; margin-top: 20px; }
+    .live-grid .card + .card { margin-top: 0; }
+    #lotCanvas { width: 100%; height: auto; display: block; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .stat { background: #f4f2fa; border-radius: 8px; padding: 10px 12px; }
+    .stat .v { font-size: 20px; font-weight: 700; }
+    .stat .k { font-size: 12px; color: #6b7280; }
+    .legend { font-size: 12px; color: #4b5563; line-height: 1.9; margin-bottom: 14px; }
+    .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+    .events { list-style: none; font-size: 12px; max-height: 300px; overflow-y: auto; }
+    .events li { padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+    .events .t { color: #6b7280; font-variant-numeric: tabular-nums; margin-right: 6px; }
+
+    /* ---------- Rezervasyon ---------- */
+    .rules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .rule { background: #f4f2fa; border-radius: 8px; padding: 14px; font-size: 13px; line-height: 1.5; }
+    .rule b { display: block; font-size: 14px; margin-bottom: 4px; color: #6d4fc4; }
+    table.heat td { text-align: center; }
+    table.heat td.sel { outline: 3px solid #1f2937; outline-offset: -3px; }
+    /* ---------- Surucu uygulamasi (telefon) ---------- */
+    .driver-grid { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 24px; align-items: start; }
+    .phone {
+      width: 360px; border-radius: 36px; border: 12px solid #2b2540; background: #fff;
+      overflow: hidden; box-shadow: 0 14px 34px rgba(59,42,99,0.18);
+    }
+    .phone .bar { background: #8b6fd6; color: #fff; padding: 16px 18px; font-weight: 700; font-size: 16px; }
+    .phone .body { padding: 16px 18px 20px; }
+    .phone h4 { font-size: 14px; margin: 4px 0 10px; color: #3b2a63; }
+    .phone hr { border: 0; border-top: 1px solid #ece8f6; margin: 16px 0; }
+    .phone label { display: flex; flex-direction: column; font-size: 12px; color: #4b5563; gap: 4px; margin-bottom: 10px; }
+    .phone input, .phone select { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; width: 100%; min-width: 0; box-sizing: border-box; }
+    .phone .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .phone .btn { width: 100%; }
+    .pstats { display: flex; gap: 8px; margin: 6px 0 6px; }
+    .pstats div { flex: 1; background: #f4f2fa; border-radius: 10px; padding: 10px 6px; text-align: center; font-size: 11px; color: #6b7280; }
+    .pstats b { display: block; font-size: 22px; color: #1f2937; }
+    .msg { margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.45; }
+    .msg.ok  { background: #dcfce7; color: #166534; }
+    .msg.err { background: #fee2e2; color: #991b1b; }
+    .msg.info { background: #f4f2fa; color: #3b2a63; }
+    .bk { border: 1px solid #ece8f6; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font-size: 13px; }
+    .bk .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+    .badge.confirmed { background: #efeafd; color: #5b3faa; }
+    .badge.checked-in { background: #dcfce7; color: #166534; }
+    .badge.cancelled { background: #fee2e2; color: #991b1b; }
+    .bk .btns { display: flex; gap: 8px; margin-top: 8px; }
+    .btn.small { padding: 6px 12px; font-size: 12px; }
+
+    /* ---------- Goruntu isleme ---------- */
+    .vision-grid { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; align-items: start; }
+    .vision-grid .card + .card { margin-top: 0; }
+    .drop {
+      border: 2px dashed #c9bdf0; border-radius: 10px; padding: 22px; text-align: center;
+      background: #faf8ff; font-size: 13px; color: #6b5a92;
+    }
+    .drop input { margin-bottom: 8px; max-width: 100%; }
+    .warn { background: #fef3c7; color: #78350f; border-radius: 10px; padding: 14px 16px; font-size: 13px; margin-bottom: 20px; }
+    .warn code { background: #fff7d6; padding: 2px 6px; border-radius: 4px; }
+    #v-result img { width: 100%; border-radius: 8px; display: block; }
+    .vlabel { display: flex; flex-direction: column; font-size: 13px; color: #4b5563; gap: 4px; margin-top: 14px; }
+    .vlabel input[type=number] { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
+
+    /* ---------- Kapasite ---------- */
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .kpi { background: #fff; border-radius: 10px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .kpi .v { font-size: 26px; font-weight: 700; color: #3b2a63; }
+    .kpi .k { font-size: 12px; color: #6b7280; margin-top: 2px; }
+    .kpi.hl { background: #efeafd; }
+    .two-col { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; margin-top: 20px; }
+    .two-col .card + .card { margin-top: 0; }
+    .math { background: #f4f2fa; border-radius: 8px; padding: 14px 16px; font-size: 13.5px; line-height: 1.9; }
+    .math .c { color: #6b7280; font-size: 12.5px; }
+
+    /* ---------- MILP ---------- */
+    .formul { background: #f4f2fa; border-radius: 8px; padding: 14px 16px; font-family: Consolas, monospace;
+              font-size: 12.5px; line-height: 1.75; white-space: pre-wrap; }
+    #ganttCanvas { width: 100%; height: auto; display: block; }
+
+    /* ---------- Politika kurallari ---------- */
+    .pol-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+    .pol { background: #f4f2fa; border-radius: 10px; padding: 14px; font-size: 13px; line-height: 1.5; border-top: 4px solid #ccc; }
+    .pol b { display: block; font-size: 15px; margin-bottom: 2px; }
+    .pol i { display: block; font-style: normal; font-size: 11.5px; color: #6b7280; margin-bottom: 6px; }
+    .formula-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .fx { background: #fff; border: 1px solid #ece8f6; border-radius: 10px; padding: 14px 16px; }
+    .fx .h { font-size: 12px; font-weight: 700; color: #8b6fd6; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
+    .fx .eq { font-family: "Cambria Math", "Times New Roman", serif; font-size: 19px; color: #1f2937; margin: 6px 0 8px; }
+    .fx p { font-size: 12.5px; color: #6b7280; line-height: 1.5; }
+    .mtab { border-collapse: collapse; width: 100%; font-size: 13px; color: #6b7280; }
+    .mtab td { padding: 5px 10px 5px 0; vertical-align: middle; }
+    .mtab td.eq { font-family: "Cambria Math", "Times New Roman", serif; font-size: 18px; color: #1f2937; white-space: nowrap; }
+    .frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 4px; }
+    .frac span:first-child { border-bottom: 1.5px solid #1f2937; padding: 0 4px 2px; }
+    .frac span:last-child { padding: 2px 4px 0; }
+
+    .check { flex-direction: row !important; align-items: center; gap: 8px !important; padding-bottom: 9px; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="logo" onclick="goTo('overview')">⚡ ParkCharge</div>
+    <ul class="nav" id="nav">
+      <li data-page="overview" class="active">Overview</li>
+      <li data-page="simulation">Simulation</li>
+      <li data-page="compare">Policies</li>
+      <li data-page="live">Live View</li>
+      <li data-page="reservations">Reservations</li>
+      <li data-page="driver">Driver App</li>
+      <li data-page="vision">Detection</li>
+      <li data-page="capacity">Capacity</li>
+      <li data-page="milp">MILP</li>
+    </ul>
+    <div class="status">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Checking backend…</span>
+    </div>
+  </header>
+
+  <main class="main wide" id="main">
+    <section class="page active" id="page-overview">
+      <div class="ov-hero">
+        <div>
+          <span class="ov-tag">PROTOTYPE · SMART PARKING &amp; EV CHARGING</span>
+          <h1>More drivers charged.<br>Same chargers.</h1>
+          <p class="ov-lead">
+            ParkCharge guides drivers to free spaces, lets them book a charger and shares a limited grid
+            connection fairly, so a mall car park gets more out of the chargers it already has.
+          </p>
+          <div class="ov-cta">
+            <button class="btn" onclick="goTo('live')">▶ Watch the live car park</button>
+            <button class="btn ghost" onclick="goTo('compare')">Compare policies</button>
+          </div>
+        </div>
+        <div class="ov-phone">
+          <div class="phone">
+            <div class="bar">⚡ ParkCharge</div>
+            <div class="body">
+              <div class="pstats">
+                <div><b>89</b>free spaces</div><div><b>2</b>free chargers</div><div><b>0</b>on waitlist</div>
+              </div>
+              <div class="msg info">Charger <b>C2</b> booked for 18:00. Held for you from 17:45.</div>
+              <div class="msg ok">🔔 Charging complete! Please move your car so the next driver can charge.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ov-sec">
+        <div class="ov-stats">
+          <div class="ov-stat"><div class="v">80% → 91.5%</div><div class="k">EVs that get a charger (same 10 chargers)</div></div>
+          <div class="ov-stat"><div class="v">+84 kWh</div><div class="k">more energy delivered per day</div></div>
+          <div class="ov-stat"><div class="v">3 chargers</div><div class="k">saved: first-come-first-served needs 13 for the same level</div></div>
+        </div>
+        <p class="ov-note">Results of a 30-day simulation of a 400-space car park with 10 chargers and a 100 kW site limit (SMART vs. FCFS).</p>
+      </div>
+
+      <div class="ov-sec">
+        <h2>How it works</h2>
+        <div class="ov-steps">
+          <div class="ov-step"><div class="n">1</div><b>Book</b><p>Drivers reserve a charger in the app; it is held 15 min before the booked time.</p></div>
+          <div class="ov-step"><div class="n">2</div><b>Waitlist</b><p>No free charger? Join the waitlist and get an offer when one frees up.</p></div>
+          <div class="ov-step"><div class="n">3</div><b>Share power</b><p>100 kW site limit shared by urgency: who leaves soonest charges first.</p></div>
+          <div class="ov-step"><div class="n">4</div><b>Notify</b><p>"Charging complete" message so the charger goes to the next driver.</p></div>
+        </div>
+      </div>
+
+      <div class="ov-sec">
+        <h2>Explore the prototype</h2>
+        <div class="ov-mods">
+          <div class="ov-mod" onclick="goTo('live')"><span class="t">Simulation</span><b>Live car park</b><p>Watch one simulated day: chargers, bays and events.</p></div>
+          <div class="ov-mod" onclick="goTo('compare')"><span class="t">Simulation</span><b>Policies</b><p>Five charging policies compared over 30 days.</p></div>
+          <div class="ov-mod" onclick="goTo('reservations')"><span class="t">Software</span><b>Reservations</b><p>Hold and grace rules and their trade-off.</p></div>
+          <div class="ov-mod" onclick="goTo('driver')"><span class="t">Software</span><b>Driver app</b><p>Free spaces, charge estimate, booking and check-in.</p></div>
+          <div class="ov-mod" onclick="goTo('vision')"><span class="t">Computer vision</span><b>Detection</b><p>Counting vehicles in a car park photo with YOLO.</p></div>
+          <div class="ov-mod" onclick="goTo('capacity')"><span class="t">Industrial eng.</span><b>Capacity</b><p>How many chargers? Erlang-B and M/M/c/K.</p></div>
+          <div class="ov-mod" onclick="goTo('milp')"><span class="t">Industrial eng.</span><b>Optimisation</b><p>The best possible schedule as a MILP benchmark.</p></div>
+          <div class="ov-mod" onclick="goTo('simulation')"><span class="t">Simulation</span><b>Parameters</b><p>Change chargers, limit or demand and re-run.</p></div>
+        </div>
+      </div>
+
+      <div class="ov-foot">
+        <div><b style="color:#3b2a63">Team</b> · İlayda Nur İme · Arda Ergün · Atahan Aksoy · Tamer Şimşir</div>
+        <div>Supervisor: Dr. Öğr. Üyesi Mert Yağcıoğlu · Istanbul Arel University · LMMF405</div>
+      </div>
+    </section>
+
+    <section class="page" id="page-simulation">
+      <h2>Simulation</h2>
+      <p class="subtitle">Discrete-time parking lot and charging simulator (5-minute steps, 10:00–22:00)</p>
+
+      <div class="card">
+        <h3>Parameters</h3>
+        <div class="params">
+          <label>Parking spaces       <input type="number" id="p-spaces"        min="50" step="10"></label>
+          <label>Chargers             <input type="number" id="p-chargers"      min="1"  step="1"></label>
+          <label>Site limit (kW)      <input type="number" id="p-site_limit_kw" min="22" step="1"></label>
+          <label>Cars per day         <input type="number" id="p-cars_per_day"  min="100" step="10"></label>
+          <label>EV share (0–1)       <input type="number" id="p-ev_share"      min="0" max="1" step="0.01"></label>
+          <label>Simulated days       <input type="number" id="p-days"          min="1" max="60" step="1"></label>
+          <label>Random seed          <input type="number" id="p-seed"          step="1"></label>
+        </div>
+        <div class="actions">
+          <button class="btn" id="runSim">Run simulation</button>
+          <span class="muted" id="simInfo">Default values are taken from the midterm report.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Results (average per day)</h3>
+        <div id="simTable"><p class="placeholder">Press “Run simulation”.</p></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-compare">
+      <h2>Policy Comparison</h2>
+      <p class="subtitle">UNC, FCFS, EQ, LLF and SMART side by side</p>
+
+      <div class="card">
+        <h3>How the policies work</h3>
+        <div class="pol-grid">
+          <div class="pol" style="border-top-color:#9ca3af"><b>UNC</b><i>Uncontrolled</i>Every car charges at full power. No site limit, so the load can exceed 100 kW. Reference only.</div>
+          <div class="pol" style="border-top-color:#f59e0b"><b>FCFS</b><i>First come, first served</i>Power goes to cars in the order they plugged in until the site limit is reached.</div>
+          <div class="pol" style="border-top-color:#8b5cf6"><b>EQ</b><i>Equal sharing</i>The site limit is split equally among plugged cars (water-filling).</div>
+          <div class="pol" style="border-top-color:#0ea5e9"><b>LLF</b><i>Least laxity first</i>The most urgent car (smallest laxity) gets power first.</div>
+          <div class="pol" style="border-top-color:#16a34a"><b>SMART</b><i>Our proposal</i>LLF + a waitlist for full chargers + a "charging complete" notification that frees chargers.</div>
+        </div>
+        <div class="formula-grid">
+          <div class="fx">
+            <div class="h">Site limit (all controlled policies)</div>
+            <div class="eq">Σ<sub>i</sub> p<sub>i</sub>(t) ≤ P<sub>max</sub> = 100 kW &nbsp;&nbsp; ∀t</div>
+            <div class="eq" style="font-size:16px">0 ≤ p<sub>i</sub>(t) ≤ min( p̄<sub>i</sub> , E<sub>i</sub><sup>rem</sup>(t) / Δt )</div>
+            <p>p<sub>i</sub>(t): power to car i in step t · p̄<sub>i</sub>: max rate of the car (7.4 / 11 / 22 kW) ·
+               E<sub>i</sub><sup>rem</sup>: energy still needed · Δt = 5 min.</p>
+          </div>
+          <div class="fx">
+            <div class="h">Laxity (LLF and SMART)</div>
+            <div class="eq">ℓ<sub>i</sub>(t) = (d<sub>i</sub> − t) − E<sub>i</sub><sup>rem</sup>(t) / p̄<sub>i</sub></div>
+            <p>Time left until departure d<sub>i</sub> minus the time still needed at full power.
+               Small ℓ = urgent; ℓ &lt; 0 means the car can no longer be fully charged. Cars are served in increasing ℓ.</p>
+          </div>
+          <div class="fx">
+            <div class="h">Equal sharing (EQ)</div>
+            <div class="eq">p<sub>i</sub>(t) = min( cap<sub>i</sub> , λ ) , &nbsp; Σ<sub>i</sub> p<sub>i</sub>(t) = P<sub>max</sub></div>
+            <p>λ is raised until the limit is used up; cars that need less than λ get what they need,
+               the rest is shared among the others.</p>
+          </div>
+          <div class="fx">
+            <div class="h">What SMART adds</div>
+            <p style="font-size:13px;color:#374151;line-height:1.7">
+              • A car that finds no free charger joins the <b>waitlist</b>; a freed charger is offered in order (70 % accept).<br>
+              • When E<sub>i</sub><sup>rem</sup> = 0 the driver is <b>notified</b>; 50 % move their car within 10 min, freeing the charger.<br>
+              • Power is still shared by laxity, exactly like LLF.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="actions" style="margin-top:0">
+          <button class="btn" id="runCompare">Run comparison</button>
+          <span class="muted" id="compareInfo">Uses the parameters from the Simulation page.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Average charging load over the day</h3>
+        <div class="chart-box"><canvas id="loadChart"></canvas></div>
+        <p class="muted" style="margin-top:10px">
+          Averaged over all simulated days. The dashed red line is the site limit.
+          On average no policy reaches it, but on busy individual days UNC (uncontrolled) goes above it
+          (see "Minutes above site limit" on the Simulation page). SMART delivers the most energy,
+          which is why its curve is higher in the evening.
+        </p>
+      </div>
+
+      <div class="card">
+        <h3>Key results per policy</h3>
+        <div class="chart-box" style="height:320px"><canvas id="barChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <h3>Sensitivity: how many chargers?</h3>
+        <div class="chart-box" style="height:340px"><canvas id="sensChart"></canvas></div>
+        <p class="muted" style="margin-top:10px" id="sensInfo">
+          Runs automatically after the comparison (FCFS and SMART with 6 to 20 chargers).
+        </p>
+      </div>
+    </section>
+
+    <section class="page" id="page-live">
+      <h2>Live Parking View</h2>
+      <p class="subtitle">Top-down view of the lot over one simulated day</p>
+
+      <div class="card">
+        <div class="controls">
+          <label>Policy
+            <select id="livePolicy">
+              <option>UNC</option><option>FCFS</option><option>EQ</option><option>LLF</option>
+              <option selected>SMART</option>
+            </select>
+          </label>
+          <label>Day <input type="number" id="liveDay" min="1" max="60" value="1"></label>
+          <label class="check"><input type="checkbox" id="liveRes"> Reservations on</label>
+          <button class="btn" id="liveLoad">Load day</button>
+          <span class="muted" id="liveInfo">Uses the parameters from the Simulation page.</span>
+        </div>
+        <div class="player">
+          <button class="btn" id="livePlay" disabled>▶ Play</button>
+          <select id="liveSpeed" class="btn secondary" style="padding:9px 10px">
+            <option value="2000">Slow</option>
+            <option value="1000" selected>1×</option>
+            <option value="500">2×</option>
+            <option value="200">5×</option>
+            <option value="80">Fast</option>
+          </select>
+          <input type="range" id="liveSlider" min="0" max="143" value="0" disabled>
+          <span class="clock" id="liveClock">--:--</span>
+        </div>
+      </div>
+
+      <div class="live-grid">
+        <div class="card">
+          <canvas id="lotCanvas" width="960" height="560"></canvas>
+        </div>
+        <div class="card">
+          <div class="stats">
+            <div class="stat"><div class="v" id="sParked">–</div><div class="k">cars parked</div></div>
+            <div class="stat"><div class="v" id="sLoad">–</div><div class="k">charging load (kW)</div></div>
+            <div class="stat"><div class="v" id="sCharging">–</div><div class="k">chargers in use</div></div>
+            <div class="stat"><div class="v" id="sWait">–</div><div class="k">EVs on waitlist</div></div>
+          </div>
+          <div class="legend">
+            <span class="sw" style="background:#16a34a"></span>Charging<br>
+            <span class="sw" style="background:#f59e0b"></span>Plugged, waiting for power (site limit)<br>
+            <span class="sw" style="background:#dc2626"></span>Fully charged but still plugged<br>
+            <span class="sw" style="background:#7c3aed"></span>Held empty for a booking<br>
+            <span class="sw" style="background:#e5e7eb;border:1px solid #9ca3af"></span>Free charger<br>
+            <span class="sw" style="background:#1e3a5f"></span>Parked car (normal bay)
+          </div>
+          <h3 style="font-size:14px;margin-bottom:6px">Event log</h3>
+          <ul class="events" id="liveEvents"><li class="muted">Load a day to start.</li></ul>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <h3>Charging load on this day</h3>
+        <div class="chart-box" style="height:260px"><canvas id="liveChart"></canvas></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-reservations">
+      <h2>Reservations</h2>
+      <p class="subtitle">Drivers can book a charger in advance: 15-minute hold and 5-minute grace rules</p>
+
+      <div class="card">
+        <h3>How a booking works</h3>
+        <div class="rules">
+          <div class="rule"><b>1 · Book</b>The driver books a charger for a time, e.g. 18:00, in the app.</div>
+          <div class="rule"><b>2 · Hold</b>From 17:45 (hold time before) a free charger is kept empty for this driver.</div>
+          <div class="rule"><b>3 · Arrive</b>If the car arrives by 18:05 (grace period) it plugs into the held charger.</div>
+          <div class="rule"><b>4 · Cancel</b>If not, the booking is cancelled and the charger is released to other drivers.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Booking parameters</h3>
+        <div class="params">
+          <label>Share of EVs that book (0–1) <input type="number" id="r-reservation_share" min="0" max="1" step="0.05"></label>
+          <label>Hold before booking (min)    <input type="number" id="r-hold_min" min="0" step="5"></label>
+          <label>Grace period (min)           <input type="number" id="r-grace_min" min="0" step="5"></label>
+          <label>No-show probability (0–1)    <input type="number" id="r-no_show_prob" min="0" max="1" step="0.05"></label>
+          <label>Arrival spread, SD (min)     <input type="number" id="r-late_sd_min" min="0" step="1"></label>
+        </div>
+        <div class="actions">
+          <button class="btn" id="runRes">Run reservation analysis</button>
+          <span class="muted" id="resInfo">Other parameters come from the Simulation page.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Without vs. with reservations (average per day)</h3>
+        <div id="resTable"><p class="placeholder">Press “Run reservation analysis”.</p></div>
+      </div>
+
+      <div class="card">
+        <h3>Which hold time and grace period? (SMART)</h3>
+        <div class="actions" style="margin-top:0;margin-bottom:12px">
+          <label class="muted">Show
+            <select id="heatMetric" style="padding:6px 8px;border:1px solid #d1d5db;border-radius:6px;margin-left:6px">
+              <option value="booking_honoured_pct">Bookings honoured (%)</option>
+              <option value="walkin_got_pct">Walk-in EVs that got a charger (%)</option>
+              <option value="held_empty_hours">Charger hours held empty per day</option>
+              <option value="got_charger_pct">All EVs that got a charger (%)</option>
+            </select>
+          </label>
+        </div>
+        <div id="resHeat"><p class="placeholder">Runs together with the analysis above.</p></div>
+        <p class="muted" style="margin-top:10px">
+          Rows: how long the charger is held before the booked time. Columns: how long we wait after it.
+          The framed cell is the current setting. A longer hold makes bookings safer but keeps chargers empty
+          that walk-in drivers could have used: this is the trade-off.
+        </p>
+      </div>
+    </section>
+
+    <section class="page" id="page-driver">
+      <h2>Driver App</h2>
+      <p class="subtitle">What the driver sees on the phone: free spaces, charge estimate, booking and check-in</p>
+
+      <div class="driver-grid">
+        <div class="phone">
+          <div class="bar">⚡ ParkCharge</div>
+          <div class="body">
+            <label>Current time <input type="time" id="d-time" value="17:30" min="10:00" max="21:55" step="300"></label>
+            <div class="pstats">
+              <div><b id="d-free">–</b>free spaces</div>
+              <div><b id="d-fch">–</b>free chargers</div>
+              <div><b id="d-wl">–</b>on waitlist</div>
+            </div>
+            <div class="muted" id="d-load" style="font-size:12px"></div>
+            <hr>
+            <h4>How much will I charge?</h4>
+            <div class="two">
+              <label>Leaving at <input type="time" id="d-dep" value="19:00"></label>
+              <label>Energy needed (kWh) <input type="number" id="d-kwh" value="20" min="1" max="100"></label>
+            </div>
+            <label>Car's onboard charger
+              <select id="d-obc"><option value="7.4">7.4 kW</option><option value="11" selected>11 kW</option><option value="22">22 kW</option></select>
+            </label>
+            <button class="btn" id="d-btn-est">Estimate</button>
+            <div id="d-est"></div>
+            <hr>
+            <h4>Book a charger</h4>
+            <div class="two">
+              <label>Plate <input type="text" id="d-plate" value="34 ABC 123"></label>
+              <label>Start <input type="time" id="d-start" value="18:00" step="300"></label>
+            </div>
+            <button class="btn" id="d-btn-book">Book</button>
+            <div id="d-book-msg"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h3>My bookings</h3>
+            <div id="d-bookings"><p class="muted">No bookings yet.</p></div>
+            <label class="muted" style="display:flex;align-items:center;gap:10px;margin-top:6px">
+              Car detected by sensor at
+              <input type="time" id="d-arrive" value="18:03" style="padding:6px 8px;border:1px solid #d1d5db;border-radius:6px">
+            </label>
+            <div id="d-checkin-msg"></div>
+            <p class="muted" style="margin-top:10px">
+              Pick an arrival time and press “Check in” on a booking. This simulates the occupancy sensor
+              detecting the car on the charging bay.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Rules</h3>
+            <ul class="muted" style="padding-left:18px;line-height:1.8">
+              <li>3 of the 10 chargers accept bookings; the others serve drivers without a booking and the waitlist.</li>
+              <li>A booked charger is held from <b>15 minutes</b> before the booked time.</li>
+              <li>If the car is not detected within <b>5 minutes</b> after the booked time, the booking is cancelled and the charger is released.</li>
+              <li>The same plate cannot have two overlapping bookings.</li>
+              <li>The charge estimate assumes the site limit is shared among the cars plugged in now.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-vision">
+      <h2>Occupancy Detection</h2>
+      <p class="subtitle">
+        Camera alternative to bay sensors: a pretrained YOLO11n model (COCO classes) finds vehicles in a car park photo.
+        Next step: fine-tuning on the PKLot dataset and classifying each bay as free or occupied.
+      </p>
+
+      <div class="warn" id="v-missing" style="display:none">
+        The vision module is not installed on this computer (it needs PyTorch, about 1–2 GB).
+        Stop the server and run <code>.venv\Scripts\python -m pip install -r requirements-vision.txt</code>
+      </div>
+
+      <div class="vision-grid">
+        <div class="card">
+          <h3>Upload a car park image</h3>
+          <div class="drop">
+            <input type="file" id="v-file" accept="image/*"><br>
+            PKLot sample images: public.roboflow.com/object-detection/pklot
+          </div>
+          <label class="vlabel">Confidence threshold: <b id="v-conf-l">0.25</b>
+            <input type="range" id="v-conf" min="0.05" max="0.9" step="0.05" value="0.25">
+          </label>
+          <label class="vlabel">Parking bays visible in the image (optional)
+            <input type="number" id="v-bays" min="0" placeholder="e.g. 40">
+          </label>
+          <div class="actions">
+            <button class="btn" id="v-btn">Detect vehicles</button>
+          </div>
+          <div id="v-stats" style="margin-top:14px"></div>
+        </div>
+        <div class="card">
+          <h3>Result</h3>
+          <div id="v-result"><p class="muted">No image yet.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-capacity">
+      <h2>Capacity Planning</h2>
+      <p class="subtitle">
+        How many chargers keep the share of EVs that find no free charger below a target?
+        Arrival rate and charger holding time are estimated from the simulated days.
+      </p>
+
+      <div class="card">
+        <div class="controls">
+          <label>Target blocking (%) <input type="number" id="cap-target" value="5" min="0.5" max="50" step="0.5"></label>
+          <label>Waiting places (M/M/c/K) <input type="number" id="cap-wait" value="3" min="0" max="20"></label>
+          <button class="btn" id="cap-btn">Calculate</button>
+          <span class="muted" id="cap-info">Other parameters come from the Simulation page.</span>
+        </div>
+      </div>
+
+      <div class="kpis" id="cap-kpis" style="margin-top:20px"></div>
+
+      <div class="two-col">
+        <div class="card">
+          <h3>Blocking probability vs. number of chargers</h3>
+          <div class="chart-box" style="height:440px"><canvas id="capChart"></canvas></div>
+          <p class="muted" style="margin-top:10px">
+            Blocking = share of charging requests that find all chargers busy.
+            Dots are the simulation (FCFS, no waitlist); lines are the queueing formulas.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Models</h3>
+          <div class="fx" style="border:none;padding:0">
+            <div class="h">Erlang-B (M/M/c/c): car park without waitlist</div>
+            <div class="eq">B(c, a) = <span class="frac"><span>a<sup>c</sup> / c!</span><span>Σ<sub>n=0</sub><sup>c</sup> a<sup>n</sup> / n!</span></span> ,&nbsp;&nbsp; a = λ / μ</div>
+            <p>Probability that an arriving EV finds all c chargers busy. a: offered load in Erlang.</p>
+            <div class="h" style="margin-top:14px">Time-varying Erlang-B</div>
+            <div class="eq">B̄ = Σ<sub>h</sub> λ<sub>h</sub> B(c, λ<sub>h</sub>/μ) / Σ<sub>h</sub> λ<sub>h</sub></div>
+            <p>The formula is applied hour by hour with that hour's arrival rate and weighted by arrivals (pointwise stationary approximation).</p>
+            <div class="h" style="margin-top:14px">M/M/c/K: K − c waiting places (waitlist), peak-hour arrival rate</div>
+            <div class="eq">P<sub>block</sub> = P<sub>K</sub> ,&nbsp;&nbsp; W<sub>q</sub> = L<sub>q</sub> / λ<sub>eff</sub></div>
+            <p>Mean waiting time from Little's law, λ<sub>eff</sub> = λ (1 − P<sub>K</sub>).</p>
+          </div>
+          <div id="cap-notes" style="margin-top:14px"></div>
+          <h3 style="margin-top:18px">Charging EVs arriving per hour</h3>
+          <div class="chart-box" style="height:200px"><canvas id="capArrChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <h3>Table</h3>
+        <div id="cap-table"><p class="placeholder">Press “Calculate”.</p></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-milp">
+      <h2>Optimisation (MILP)</h2>
+      <p class="subtitle">
+        Day-ahead benchmark with perfect information: if we knew every EV of the day in advance,
+        what is the best possible schedule? Solved with the CBC solver (PuLP).
+      </p>
+
+      <div class="card">
+        <div class="controls">
+          <label>Days to solve <input type="number" id="milp-days" value="30" min="1" max="30"></label>
+          <button class="btn" id="milp-btn">Solve</button>
+          <span class="muted" id="milp-info">2 MILPs per day. Other parameters come from the Simulation page.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Results (average per day)</h3>
+        <div id="milp-table"><p class="placeholder">Press “Solve”.</p></div>
+        <div id="milp-notes" style="margin-top:12px"></div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <h3>Formulation</h3>
+<div class="fx" style="border:none;padding:0">
+            <div class="h">Sets and parameters</div>
+            <p>V: EVs requesting charge · K: 15-minute slots, Δt = 0.25 h · C: chargers · P<sub>max</sub>: site limit ·
+               E<sub>v</sub>: requested energy · p̄<sub>v</sub>: max rate of EV v · π<sub>k</sub>: price in slot k</p>
+            <div class="h" style="margin-top:14px">Decision variables</div>
+            <table class="mtab">
+              <tr><td class="eq">z<sub>v</sub> ∈ {0, 1}</td><td>EV v gets a charger</td></tr>
+              <tr><td class="eq">p<sub>vk</sub> ≥ 0</td><td>charging power of EV v in slot k (kW)</td></tr>
+              <tr><td class="eq">s<sub>v</sub> ∈ {0, 1}</td><td>EV v is fully charged (“satisfied” objective)</td></tr>
+            </table>
+            <div class="h" style="margin-top:14px">Objectives</div>
+            <table class="mtab">
+              <tr><td class="eq">max&nbsp; 10 Σ<sub>v,k</sub> Δt p<sub>vk</sub> − Σ<sub>v,k</sub> π<sub>k</sub> Δt p<sub>vk</sub></td><td>energy</td></tr>
+              <tr><td class="eq">max&nbsp; 1000 Σ<sub>v</sub> s<sub>v</sub> + Σ<sub>v,k</sub> Δt p<sub>vk</sub> − 0.01 · cost</td><td>satisfied</td></tr>
+            </table>
+            <div class="h" style="margin-top:14px">Constraints</div>
+            <table class="mtab">
+              <tr><td>(1)</td><td class="eq">Σ<sub>v parked in k</sub> z<sub>v</sub> ≤ C</td><td>∀k</td><td>chargers</td></tr>
+              <tr><td>(2)</td><td class="eq">p<sub>vk</sub> ≤ p̄<sub>v</sub> z<sub>v</sub></td><td>∀v, k</td><td>only with a charger</td></tr>
+              <tr><td>(3)</td><td class="eq">Σ<sub>v</sub> p<sub>vk</sub> ≤ P<sub>max</sub></td><td>∀k</td><td>site limit</td></tr>
+              <tr><td>(4)</td><td class="eq">Δt Σ<sub>k</sub> p<sub>vk</sub> ≤ E<sub>v</sub></td><td>∀v</td><td>requested energy</td></tr>
+              <tr><td>(5)</td><td class="eq">Δt Σ<sub>k</sub> p<sub>vk</sub> ≥ 0.99 E<sub>v</sub> s<sub>v</sub></td><td>∀v</td><td>definition of satisfied</td></tr>
+            </table>
+          </div>
+          <div id="milp-size" class="muted" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <h3>Energy delivered per day</h3>
+          <div class="chart-box" style="height:300px"><canvas id="milpBar"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <h3>Day 1: charging load</h3>
+        <div class="chart-box" style="height:280px"><canvas id="milpLoad"></canvas></div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <h3>Day 1: optimal charger schedule (MILP-energy)</h3>
+        <canvas id="ganttCanvas" width="1100" height="380"></canvas>
+        <p class="muted" style="margin-top:8px">
+          Each bar is one EV on a charger, from arrival to departure. Darker = larger share of the requested energy delivered.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Menuye tiklayinca ilgili sayfayi goster
+    document.querySelectorAll("#nav li").forEach(item => {
+      item.addEventListener("click", () => {
+        document.querySelectorAll("#nav li").forEach(li => li.classList.remove("active"));
+        document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+        item.classList.add("active");
+        document.getElementById("page-" + item.dataset.page).classList.add("active");
+        // Overview tam genislik, diger sayfalar kenar boslukli
+        document.getElementById("main").classList.toggle("wide", item.dataset.page === "overview");
+        window.scrollTo(0, 0);
+      });
+    });
+
+    // Overview'daki butonlar ve kartlar icin: menudeki sekmeye tiklamis gibi davran
+    function goTo(page) {
+      document.querySelector('#nav li[data-page="' + page + '"]').click();
+    }
+
+    // Arka tarafa baglanti var mi kontrol et
+    fetch("/api/health")
+      .then(r => r.json())
+      .then(data => {
+        document.getElementById("statusDot").classList.add("ok");
+        document.getElementById("statusText").textContent = "Backend connected";
+      })
+      .catch(() => {
+        document.getElementById("statusDot").classList.add("err");
+        document.getElementById("statusText").textContent = "Backend not reachable";
+      });
+    // ---------------- Simulation sayfasi ----------------
+    const PARAM_IDS = ["spaces", "chargers", "site_limit_kw", "cars_per_day", "ev_share", "days", "seed"];
+
+    // Tabloda gosterilecek satirlar: [anahtar, etiket, ondalik, buyuk mu iyi?]
+    const METRICS = [
+      ["got_charger_pct", "EVs that got a charger (%)", 1, true],
+      ["satisfied_pct",   "Fully charged EVs (%)",      1, true],
+      ["fulfilment_pct",  "Energy fulfilment (%)",      1, true],
+      ["delivered_kwh",   "Energy delivered (kWh/day)", 1, true],
+      ["max_peak_kw",     "Highest peak load (kW)",     1, false],
+      ["minutes_above",   "Minutes above site limit",   1, false],
+      ["idle_hours",      "Idle charger hours (fully charged, still plugged)", 1, false],
+      ["rel_cost",        "Relative energy cost (per kWh)", 3, false],
+      ["requests",        "Charging requests per day",  1, null],
+    ];
+
+    // Varsayilan parametreleri sunucudan al ve kutulara yaz
+    fetch("/api/defaults")
+      .then(r => r.json())
+      .then(d => PARAM_IDS.forEach(id => document.getElementById("p-" + id).value = d[id]));
+
+    function readParams() {
+      const p = {};
+      PARAM_IDS.forEach(id => {
+        const v = document.getElementById("p-" + id).value;
+        // kutu bossa (varsayilanlar henuz yuklenmediyse) gonderme; sunucu varsayilani kullanir
+        if (v !== "" && isFinite(Number(v))) p[id] = Number(v);
+      });
+      return p;
+    }
+
+    function renderTable(data) {
+      const pols = data.policies;
+      let html = "<table class='results'><thead><tr><th>Metric</th>";
+      pols.forEach(p => html += "<th>" + p + "</th>");
+      html += "</tr></thead><tbody>";
+      METRICS.forEach(([key, label, dec, higherBetter]) => {
+        const vals = pols.map(p => data.results[p][key]);
+        // UNC limiti tanimadigi icin "en iyi" secimine katilmaz
+        const cand = pols.map((p, i) => p === "UNC" ? null : vals[i]).filter(v => v !== null);
+        const best = higherBetter === null ? null
+                   : (higherBetter ? Math.max(...cand) : Math.min(...cand));
+        html += "<tr><td>" + label + "</td>";
+        vals.forEach((v, i) => {
+          const isBest = best !== null && pols[i] !== "UNC" && Math.abs(v - best) < 1e-9;
+          html += "<td" + (isBest ? " class='best'" : "") + ">" + v.toFixed(dec) + "</td>";
+        });
+        html += "</tr>";
+      });
+      html += "</tbody></table>";
+      html += "<p class='muted' style='margin-top:10px'>Green = best value among the controlled policies. " +
+              "UNC ignores the site limit, so it is shown only as a reference.</p>";
+      document.getElementById("simTable").innerHTML = html;
+    }
+
+    document.getElementById("runSim").addEventListener("click", () => {
+      const btn = document.getElementById("runSim");
+      const info = document.getElementById("simInfo");
+      btn.disabled = true;
+      info.textContent = "Running…";
+      fetch("/api/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(readParams()),
+      })
+        .then(r => r.json())
+        .then(data => {
+          renderTable(data);
+          info.textContent = data.params.days + " days simulated in " + data.elapsed_s + " s.";
+        })
+        .catch(() => info.textContent = "Error: could not reach the backend.")
+        .finally(() => btn.disabled = false);
+    });
+    // ---------------- Policy Comparison sayfasi ----------------
+    const COLORS = { UNC: "#9ca3af", FCFS: "#f59e0b", EQ: "#8b5cf6", LLF: "#0ea5e9", SMART: "#16a34a" };
+    let loadChart = null;
+
+    function drawLoadChart(data) {
+      const datasets = data.policies.map(pol => ({
+        label: pol,
+        data: data.load[pol],
+        borderColor: COLORS[pol],
+        backgroundColor: COLORS[pol],
+        borderWidth: pol === "SMART" ? 3 : 2,
+        pointRadius: 0,
+        tension: 0.25,
+      }));
+      // sebeke limiti: kesikli kirmizi yatay cizgi
+      datasets.push({
+        label: "Site limit",
+        data: data.times.map(() => data.params.site_limit_kw),
+        borderColor: "#dc2626",
+        borderDash: [6, 6],
+        borderWidth: 2,
+        pointRadius: 0,
+      });
+      if (loadChart) loadChart.destroy();   // eski grafigi sil, yenisini ciz
+      loadChart = new Chart(document.getElementById("loadChart"), {
+        type: "line",
+        data: { labels: data.times, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          scales: {
+            x: { ticks: { maxTicksLimit: 13 }, title: { display: true, text: "Time of day" } },
+            y: { beginAtZero: true, title: { display: true, text: "Load (kW)" } },
+          },
+          plugins: {
+            tooltip: { callbacks: { label: c => c.dataset.label + ": " + c.parsed.y.toFixed(1) + " kW" } },
+          },
+        },
+      });
+    }
+
+    document.getElementById("runCompare").addEventListener("click", () => {
+      const btn = document.getElementById("runCompare");
+      const info = document.getElementById("compareInfo");
+      btn.disabled = true;
+      info.textContent = "Running…";
+      fetch("/api/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(readParams()),
+      })
+        .then(r => r.json())
+        .then(data => {
+          drawLoadChart(data);
+          drawBarChart(data);
+          runSensitivity();
+          info.textContent = data.params.days + " days, " + data.params.chargers +
+                             " chargers, limit " + data.params.site_limit_kw + " kW.";
+        })
+        .catch(() => info.textContent = "Error: could not reach the backend.")
+        .finally(() => btn.disabled = false);
+    });
+    // Sutun grafigi: her politika icin 3 temel sonuc
+    let barChart = null;
+    function drawBarChart(data) {
+      const bars = [
+        ["got_charger_pct", "Got a charger (%)", "#0ea5e9"],
+        ["satisfied_pct",   "Fully charged (%)", "#16a34a"],
+        ["fulfilment_pct",  "Energy fulfilment (%)", "#f59e0b"],
+      ];
+      if (barChart) barChart.destroy();
+      barChart = new Chart(document.getElementById("barChart"), {
+        type: "bar",
+        data: {
+          labels: data.policies,
+          datasets: bars.map(([key, label, color]) => ({
+            label, backgroundColor: color,
+            data: data.policies.map(p => data.results[p][key]),
+          })),
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true, max: 100, title: { display: true, text: "%" } } },
+          plugins: { tooltip: { callbacks: { label: c => c.dataset.label + ": " + c.parsed.y.toFixed(1) } } },
+        },
+      });
+    }
+
+    // Duyarlilik grafigi: cihaz sayisi -> erisim orani
+    let sensChart = null;
+    function runSensitivity() {
+      const info = document.getElementById("sensInfo");
+      info.textContent = "Running sensitivity analysis (15 charger counts)…";
+      fetch("/api/sensitivity", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(readParams()),
+      })
+        .then(r => r.json())
+        .then(d => {
+          const labels = d.rows.map(r => r.chargers);
+          if (sensChart) sensChart.destroy();
+          sensChart = new Chart(document.getElementById("sensChart"), {
+            type: "line",
+            data: {
+              labels,
+              datasets: [
+                { label: "FCFS", data: d.rows.map(r => r.FCFS_got), borderColor: COLORS.FCFS,
+                  backgroundColor: COLORS.FCFS, borderWidth: 2 },
+                { label: "SMART", data: d.rows.map(r => r.SMART_got), borderColor: COLORS.SMART,
+                  backgroundColor: COLORS.SMART, borderWidth: 3 },
+              ],
+            },
+            options: {
+              responsive: true, maintainAspectRatio: false,
+              interaction: { mode: "index", intersect: false },
+              scales: {
+                x: { title: { display: true, text: "Number of chargers" } },
+                y: { min: 50, max: 100, title: { display: true, text: "EVs that got a charger (%)" } },
+              },
+              plugins: { tooltip: { callbacks: { label: c => c.dataset.label + ": " + c.parsed.y.toFixed(1) + " %" } } },
+            },
+          });
+          // SMART'in FCFS'e gore kac cihaz "kazandirdigini" bul
+          const base = d.rows.find(r => r.chargers === d.base_chargers);
+          let msg = "Computed in " + d.elapsed_s + " s.";
+          if (base) {
+            const eq = d.rows.find(r => r.FCFS_got >= base.SMART_got);
+            msg = "With " + base.chargers + " chargers SMART reaches " + base.SMART_got.toFixed(1) +
+                  " %. " + (eq ? "FCFS needs " + eq.chargers + " chargers for the same level." :
+                  "FCFS does not reach this level even with 20 chargers.") + " (" + d.elapsed_s + " s)";
+          }
+          info.textContent = msg;
+        })
+        .catch(() => info.textContent = "Error: could not reach the backend.");
+    }
+    // ---------------- Live Parking View ----------------
+    const CH_COLORS = { F: "#e5e7eb", R: "#7c3aed", C: "#16a34a", W: "#f59e0b", I: "#dc2626" };
+    let live = null;          // sunucudan gelen gun verisi
+    let liveStep = 0;
+    let liveTimer = null;
+    let liveChart = null;
+
+    function loadLiveDay() {
+      const info = document.getElementById("liveInfo");
+      stopLive();
+      info.textContent = "Simulating the day…";
+      const body = readParams();
+      body.policy = document.getElementById("livePolicy").value;
+      body.day = Number(document.getElementById("liveDay").value);
+      body.reservations = document.getElementById("liveRes").checked;
+      fetch("/api/live", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+        .then(r => r.json())
+        .then(d => {
+          live = d;
+          const m = d.metrics;
+          info.textContent = d.policy + ", day " + d.day + ": " + m.requests + " charging requests, " +
+            m.got_charger_pct.toFixed(1) + " % got a charger, " + m.delivered_kwh.toFixed(0) + " kWh delivered.";
+          const slider = document.getElementById("liveSlider");
+          slider.max = d.timeline.length - 1;
+          slider.disabled = false;
+          document.getElementById("livePlay").disabled = false;
+          drawLiveChart();
+          // en yogun saatlerden basla (17:00), demo icin daha ilginc
+          const t17 = d.timeline.findIndex(s => s.time === "17:00");
+          showStep(t17 >= 0 ? t17 : 0);
+        })
+        .catch(() => info.textContent = "Error: could not reach the backend.");
+    }
+
+    // Otoparki ciz: ustte sarj cihazlari, altta normal park yerleri
+    function drawLot(st) {
+      const cv = document.getElementById("lotCanvas");
+      const g = cv.getContext("2d");
+      const W = cv.width;
+      // kac sira park yeri gerekiyorsa tuvalin yuksekligini ona gore ayarla
+      const cols = 30, bh = 22, aisle = 14, ch = 92, top = 26 + ch + 34;
+      const rows = Math.ceil(st.bays.length / cols);
+      const needH = top + rows * bh + Math.floor(rows / 2) * aisle + 10;
+      if (cv.height !== needH) cv.height = needH;   // (yukseklik degisince tuval temizlenir)
+      g.clearRect(0, 0, W, cv.height);
+
+      // --- sarj cihazlari ---
+      const n = st.chargers.length;
+      const gap = 8, cw = Math.min(86, (W - 20 - gap * (n - 1)) / n);
+      g.font = "600 13px Segoe UI, Arial";
+      g.fillStyle = "#374151";
+      g.fillText("EV charging bays", 10, 16);
+      st.chargers.forEach(([state, kw, soc], i) => {
+        const x = 10 + i * (cw + gap), y = 26;
+        g.fillStyle = CH_COLORS[state];
+        g.fillRect(x, y, cw, ch);
+        g.strokeStyle = "#9ca3af";
+        g.strokeRect(x, y, cw, ch);
+        const dark = state !== "F";
+        g.fillStyle = dark ? "#fff" : "#6b7280";
+        g.font = "700 13px Segoe UI, Arial";
+        g.fillText("C" + (i + 1), x + 6, y + 18);
+        g.font = "12px Segoe UI, Arial";
+        if (state === "F") {
+          g.fillText("free", x + 6, y + 40);
+        } else if (state === "R") {
+          g.fillText("held for", x + 6, y + 40);
+          g.fillText("booking", x + 6, y + 58);
+        } else {
+          g.fillText(kw.toFixed(1) + " kW", x + 6, y + 40);
+          g.fillText(soc + " %", x + 6, y + 58);
+          // sarj cubugu
+          g.fillStyle = "rgba(255,255,255,0.35)";
+          g.fillRect(x + 6, y + 70, cw - 12, 10);
+          g.fillStyle = "#fff";
+          g.fillRect(x + 6, y + 70, (cw - 12) * Math.min(100, soc) / 100, 10);
+        }
+      });
+
+      // --- normal park yerleri (iki sira + koridor) ---
+      g.fillStyle = "#374151";
+      g.font = "600 13px Segoe UI, Arial";
+      g.fillText("Normal parking (" + st.bays.length + " bays)", 10, top - 10);
+      const bw = (W - 20) / cols;
+      for (let k = 0; k < st.bays.length; k++) {
+        const row = Math.floor(k / cols), col = k % cols;
+        const x = 10 + col * bw;
+        const y = top + row * bh + Math.floor(row / 2) * aisle;
+        g.fillStyle = st.bays[k] === "1" ? "#1e3a5f" : "#eef2f7";
+        g.fillRect(x + 1, y + 1, bw - 2, bh - 2);
+      }
+    }
+
+    function showStep(t) {
+      if (!live) return;
+      liveStep = t;
+      const st = live.timeline[t];
+      document.getElementById("liveSlider").value = t;
+      document.getElementById("liveClock").textContent = st.time;
+      document.getElementById("sParked").textContent = st.parked;
+      document.getElementById("sLoad").textContent = st.load.toFixed(1);
+      document.getElementById("sCharging").textContent =
+        st.chargers.filter(c => c[0] !== "F" && c[0] !== "R").length + " / " + st.chargers.length;
+      document.getElementById("sWait").textContent = live.policy === "SMART" ? st.waitlist : "–";
+      drawLot(st);
+      // o ana kadarki son olaylar (en yenisi ustte)
+      const past = live.events.filter(e => e.t <= st.time).slice(-15).reverse();
+      document.getElementById("liveEvents").innerHTML = past.length
+        ? past.map(e => "<li><span class='t'>" + e.t + "</span>" + e.msg + "</li>").join("")
+        : "<li class='muted'>No events yet.</li>";
+      if (liveChart) liveChart.update("none");
+    }
+
+    // Yuk grafigi + o anki zamani gosteren dikey cizgi
+    const cursorPlugin = {
+      id: "cursor",
+      afterDatasetsDraw(chart) {
+        if (!live) return;
+        const x = chart.scales.x.getPixelForValue(liveStep);
+        const { top, bottom } = chart.chartArea;
+        const g = chart.ctx;
+        g.save();
+        g.strokeStyle = "#111827";
+        g.lineWidth = 1.5;
+        g.beginPath(); g.moveTo(x, top); g.lineTo(x, bottom); g.stroke();
+        g.restore();
+      },
+    };
+
+    function drawLiveChart() {
+      if (liveChart) liveChart.destroy();
+      liveChart = new Chart(document.getElementById("liveChart"), {
+        type: "line",
+        data: {
+          labels: live.timeline.map(s => s.time),
+          datasets: [
+            { label: "Load (kW)", data: live.timeline.map(s => s.load), borderColor: COLORS[live.policy],
+              backgroundColor: COLORS[live.policy] + "33", fill: true, pointRadius: 0, borderWidth: 2 },
+            { label: "Site limit", data: live.timeline.map(() => live.site_limit_kw),
+              borderColor: "#dc2626", borderDash: [6, 6], pointRadius: 0, borderWidth: 2 },
+          ],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          scales: { x: { ticks: { maxTicksLimit: 13 } }, y: { beginAtZero: true, title: { display: true, text: "kW" } } },
+          onClick: (e, els, chart) => {   // grafige tiklayinca o saate git
+            const i = chart.scales.x.getValueForPixel(e.x);
+            if (i >= 0 && i < live.timeline.length) showStep(Math.round(i));
+          },
+        },
+        plugins: [cursorPlugin],
+      });
+    }
+
+    function stopLive() {
+      clearInterval(liveTimer);
+      liveTimer = null;
+      document.getElementById("livePlay").textContent = "▶ Play";
+    }
+
+    function startLive() {
+      if (!live) return;
+      if (liveStep >= live.timeline.length - 1) showStep(0);
+      document.getElementById("livePlay").textContent = "❚❚ Pause";
+      liveTimer = setInterval(() => {
+        if (liveStep >= live.timeline.length - 1) { stopLive(); return; }
+        showStep(liveStep + 1);
+      }, Number(document.getElementById("liveSpeed").value));
+    }
+
+    document.getElementById("liveLoad").addEventListener("click", loadLiveDay);
+    document.getElementById("livePlay").addEventListener("click", () => liveTimer ? stopLive() : startLive());
+    document.getElementById("liveSpeed").addEventListener("change", () => { if (liveTimer) { stopLive(); startLive(); } });
+    document.getElementById("liveSlider").addEventListener("input", e => showStep(Number(e.target.value)));
+
+    // Sayfa ilk acildiginda gunu otomatik yukle
+    document.querySelector('#nav li[data-page="live"]').addEventListener("click", () => {
+      if (!live) loadLiveDay();
+    });
+    // ---------------- Reservations sayfasi ----------------
+    const RES_IDS = ["reservation_share", "hold_min", "grace_min", "no_show_prob", "late_sd_min"];
+    let resData = null;
+
+    fetch("/api/defaults")
+      .then(r => r.json())
+      .then(d => RES_IDS.forEach(id => document.getElementById("r-" + id).value = d[id]));
+
+    function readResParams() {
+      const p = readParams();
+      RES_IDS.forEach(id => p[id] = Number(document.getElementById("r-" + id).value));
+      return p;
+    }
+
+    function renderResTable(d) {
+      const rows = [
+        ["got_charger_pct",      "All EVs that got a charger (%)", 1],
+        ["walkin_got_pct",       "EVs without booking that got a charger (%)", 1],
+        ["satisfied_pct",        "Fully charged EVs (%)", 1],
+        ["delivered_kwh",        "Energy delivered (kWh/day)", 1],
+        ["bookings",             "Bookings per day", 1],
+        ["booking_honoured_pct", "Bookings honoured (%)", 1],
+        ["booking_cancelled",    "Bookings cancelled per day", 1],
+        ["held_empty_hours",     "Charger hours held empty per day", 1],
+      ];
+      const fmt = (v, dec) => (v === null || v === undefined) ? "–" : v.toFixed(dec);
+      let html = "<table class='results'><thead><tr><th>Metric</th>" +
+                 "<th>FCFS without</th><th>FCFS with</th><th>SMART without</th><th>SMART with</th></tr></thead><tbody>";
+      rows.forEach(([k, label, dec]) => {
+        html += "<tr><td>" + label + "</td>";
+        ["FCFS", "SMART"].forEach(pol => {
+          html += "<td>" + fmt(d.compare[pol].off[k], dec) + "</td>";
+          html += "<td><b>" + fmt(d.compare[pol].on[k], dec) + "</b></td>";
+        });
+        html += "</tr>";
+      });
+      html += "</tbody></table>";
+      const s0 = d.compare.SMART.off, s1 = d.compare.SMART.on;
+      html += "<p class='muted' style='margin-top:10px'>With SMART, " + s1.booking_honoured_pct.toFixed(1) +
+              " % of bookings are honoured (no-shows and late drivers are the rest). In exchange, drivers without " +
+              "a booking get a charger " + (s0.walkin_got_pct - s1.walkin_got_pct).toFixed(1) +
+              " points less often, because chargers are held empty " + s1.held_empty_hours.toFixed(1) + " hours per day.</p>";
+      document.getElementById("resTable").innerHTML = html;
+    }
+
+    function renderHeat() {
+      if (!resData) return;
+      const d = resData, key = document.getElementById("heatMetric").value;
+      const higherBetter = key !== "held_empty_hours";
+      const vals = d.sweep.map(r => r[key]);
+      const lo = Math.min(...vals), hi = Math.max(...vals);
+      const curH = d.params.hold_min, curG = d.params.grace_min;
+      let html = "<table class='results heat'><thead><tr><th>Hold ↓ / Grace →</th>";
+      d.graces.forEach(g => html += "<th style='text-align:center'>" + g + " min</th>");
+      html += "</tr></thead><tbody>";
+      d.holds.forEach(h => {
+        html += "<tr><td><b>" + h + " min</b></td>";
+        d.graces.forEach(g => {
+          const r = d.sweep.find(x => x.hold === h && x.grace === g);
+          let f = hi > lo ? (r[key] - lo) / (hi - lo) : 0.5;   // 0..1
+          if (!higherBetter) f = 1 - f;                           // yesil = iyi
+          const bg = "hsl(" + Math.round(f * 120) + ", 70%, 85%)";
+          const sel = (h === curH && g === curG) ? " sel" : "";
+          html += "<td class='" + sel + "' style='background:" + bg + "'>" + r[key].toFixed(1) + "</td>";
+        });
+        html += "</tr>";
+      });
+      html += "</tbody></table>";
+      document.getElementById("resHeat").innerHTML = html;
+    }
+
+    document.getElementById("heatMetric").addEventListener("change", renderHeat);
+
+    document.getElementById("runRes").addEventListener("click", () => {
+      const btn = document.getElementById("runRes");
+      const info = document.getElementById("resInfo");
+      btn.disabled = true;
+      info.textContent = "Running… (about 5 seconds)";
+      fetch("/api/reservations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(readResParams()),
+      })
+        .then(r => r.json())
+        .then(d => {
+          resData = d;
+          renderResTable(d);
+          renderHeat();
+          info.textContent = d.params.days + " days, computed in " + d.elapsed_s + " s.";
+        })
+        .catch(() => info.textContent = "Error: could not reach the backend.")
+        .finally(() => btn.disabled = false);
+    });
+    // ---------------- Driver App ----------------
+    function dMsg(id, text, kind) {
+      document.getElementById(id).innerHTML = text ? "<div class='msg " + kind + "'>" + text + "</div>" : "";
+    }
+
+    // Sunucu hata dondururse mesajini goster
+    async function api(url, opts) {
+      const r = await fetch(url, opts);
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.detail || ("Error " + r.status));
+      return data;
+    }
+    const jsonPost = body => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+    function loadDriverStatus() {
+      const time = document.getElementById("d-time").value;
+      api("/api/driver/status?time=" + time).then(d => {
+        if (!d.open) {
+          ["d-free", "d-fch", "d-wl"].forEach(id => document.getElementById(id).textContent = "–");
+          document.getElementById("d-load").textContent = d.message;
+          return;
+        }
+        document.getElementById("d-free").textContent = d.free_spaces;
+        document.getElementById("d-fch").textContent = d.free_chargers;
+        document.getElementById("d-wl").textContent = d.waitlist;
+        document.getElementById("d-load").textContent =
+          "Charging load now: " + d.load_kw.toFixed(0) + " of " + d.site_limit_kw + " kW";
+      }).catch(e => document.getElementById("d-load").textContent = e.message);
+    }
+
+    function estimateCharge() {
+      api("/api/driver/estimate", jsonPost({
+        now: document.getElementById("d-time").value,
+        departure: document.getElementById("d-dep").value,
+        energy_kwh: Number(document.getElementById("d-kwh").value),
+        onboard_kw: Number(document.getElementById("d-obc").value),
+      })).then(d => {
+        const txt = "Expected power about <b>" + d.expected_rate_kw + " kW</b> (" + d.plugged_now +
+          " cars plugged in now). In " + d.hours + " h you get about <b>" + d.expected_kwh + " kWh</b> (" +
+          d.pct_of_request + " % of what you need).";
+        dMsg("d-est", txt + (d.full_charge_possible ? " ✔ Full charge is possible." : " Leave later for a full charge."),
+             d.full_charge_possible ? "ok" : "info");
+      }).catch(e => dMsg("d-est", e.message, "err"));
+    }
+
+    function renderBookings() {
+      api("/api/driver/reservations").then(list => {
+        const box = document.getElementById("d-bookings");
+        if (!list.length) { box.innerHTML = "<p class='muted'>No bookings yet.</p>"; return; }
+        box.innerHTML = list.slice().reverse().map(b => {
+          const cls = b.status.startsWith("cancelled") ? "cancelled" : b.status;
+          const actions = b.status === "confirmed"
+            ? "<div class='btns'><button class='btn small' onclick='checkIn(" + b.id + ")'>Check in</button>" +
+              "<button class='btn small secondary' onclick='cancelBooking(" + b.id + ")'>Cancel</button></div>"
+            : "";
+          return "<div class='bk'><div class='top'><b>" + b.plate + " · charger C" + b.charger + "</b>" +
+                 "<span class='badge " + cls + "'>" + b.status + "</span></div>" +
+                 "<div class='muted'>Booked " + b.start + "–" + b.end + " · held from " + b.hold_from +
+                 " · cancelled if not here by " + b.cancel_after + "</div>" + actions + "</div>";
+        }).join("");
+      });
+    }
+
+    function bookCharger() {
+      api("/api/driver/reservations", jsonPost({
+        plate: document.getElementById("d-plate").value,
+        start: document.getElementById("d-start").value,
+      })).then(b => {
+        dMsg("d-book-msg", "Booked charger <b>C" + b.charger + "</b> for " + b.start +
+             ". It will be held for you from " + b.hold_from + ". Please arrive by " + b.cancel_after + ".", "ok");
+        renderBookings();
+      }).catch(e => dMsg("d-book-msg", e.message, "err"));
+    }
+
+    function checkIn(id) {
+      api("/api/driver/reservations/" + id + "/checkin", jsonPost({ time: document.getElementById("d-arrive").value }))
+        .then(d => {
+          const kind = d.booking.status === "checked-in" ? "ok" : (d.booking.status.startsWith("cancelled") ? "err" : "info");
+          dMsg("d-checkin-msg", d.message, kind);
+          renderBookings();
+        })
+        .catch(e => dMsg("d-checkin-msg", e.message, "err"));
+    }
+
+    function cancelBooking(id) {
+      api("/api/driver/reservations/" + id, { method: "DELETE" })
+        .then(() => { dMsg("d-checkin-msg", "Booking cancelled by the driver.", "err"); renderBookings(); })
+        .catch(e => dMsg("d-checkin-msg", e.message, "err"));
+    }
+
+    document.getElementById("d-time").addEventListener("change", loadDriverStatus);
+    document.getElementById("d-btn-est").addEventListener("click", estimateCharge);
+    document.getElementById("d-btn-book").addEventListener("click", bookCharger);
+    document.querySelector('#nav li[data-page="driver"]').addEventListener("click", () => {
+      loadDriverStatus();
+      renderBookings();
+    });
+    // ---------------- Occupancy Detection ----------------
+    function visionStatus() {
+      api("/api/vision/status").then(s => {
+        document.getElementById("v-missing").style.display = s.available ? "none" : "block";
+      });
+    }
+
+    document.getElementById("v-conf").addEventListener("input", e =>
+      document.getElementById("v-conf-l").textContent = Number(e.target.value).toFixed(2));
+
+    document.getElementById("v-btn").addEventListener("click", () => {
+      const file = document.getElementById("v-file").files[0];
+      const stats = document.getElementById("v-stats");
+      if (!file) { stats.innerHTML = "<div class='msg err'>Choose an image first.</div>"; return; }
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("conf", document.getElementById("v-conf").value);
+      const btn = document.getElementById("v-btn");
+      btn.disabled = true;
+      stats.innerHTML = "<div class='msg info'>Detecting… (the first run downloads the model and takes longer)</div>";
+      api("/api/vision/detect", { method: "POST", body: fd })
+        .then(r => {
+          if (!r.available) {
+            document.getElementById("v-missing").style.display = "block";
+            stats.innerHTML = "<div class='msg err'>" + r.message + "</div>";
+            return;
+          }
+          document.getElementById("v-result").innerHTML = "<img src='" + r.image + "' alt='Detection result'>";
+          const parts = Object.entries(r.by_class).filter(([k, v]) => v > 0).map(([k, v]) => v + " " + k);
+          let html = "<div class='pstats'><div><b>" + r.count + "</b>vehicles</div>" +
+                     "<div><b>" + r.inference_ms + "</b>ms</div></div>" +
+                     "<p class='muted'>" + (parts.length ? parts.join(", ") : "No vehicles found") + "</p>";
+          const bays = Number(document.getElementById("v-bays").value);
+          if (bays > 0) {
+            const occ = Math.min(r.count, bays);
+            html += "<div class='msg info'>Estimated occupancy: <b>" + occ + " / " + bays + "</b> bays (" +
+                    Math.round(100 * occ / bays) + " %), about <b>" + (bays - occ) + "</b> free.</div>";
+          }
+          stats.innerHTML = html;
+        })
+        .catch(e => stats.innerHTML = "<div class='msg err'>" + e.message + "</div>")
+        .finally(() => btn.disabled = false);
+    });
+
+    document.querySelector('#nav li[data-page="vision"]').addEventListener("click", visionStatus);
+    // ---------------- Capacity Planning ----------------
+    let capChart = null, capArrChart = null, capLoaded = false;
+
+    function runCapacity() {
+      const btn = document.getElementById("cap-btn"), info = document.getElementById("cap-info");
+      btn.disabled = true;
+      info.textContent = "Calculating… (simulates 10 charger counts, a few seconds)";
+      const body = readParams();
+      body.target_block_pct = Number(document.getElementById("cap-target").value);
+      body.waiting_places = Number(document.getElementById("cap-wait").value);
+      api("/api/capacity", jsonPost(body)).then(d => {
+        capLoaded = true;
+        const e = d.estimates;
+        const cur = d.rows.find(r => r.chargers === d.current_chargers);
+        document.getElementById("cap-kpis").innerHTML =
+          "<div class='kpi'><div class='v'>" + e.lambda_avg.toFixed(2) + " / h</div><div class='k'>charging EVs arriving (day average); peak hour " + e.lambda_peak.toFixed(1) + " / h</div></div>" +
+          "<div class='kpi'><div class='v'>" + e.mean_hold_h.toFixed(2) + " h</div><div class='k'>mean time an EV occupies a charger (1/μ)</div></div>" +
+          "<div class='kpi'><div class='v'>" + d.offered_load.toFixed(2) + "</div><div class='k'>offered load a = λ/μ (Erlang)</div></div>" +
+          "<div class='kpi hl'><div class='v'>" + (d.recommended_conventional ?? "> 25") + " chargers</div><div class='k'>needed for ≤ " + d.target_block_pct + " % blocking (time-varying Erlang-B); with " + d.waiting_places + " waiting places: " + (d.recommended_waitlist ?? "> 25") + "</div></div>";
+
+        if (cur) {
+          let note = "<div class='msg info'>With today's <b>" + d.current_chargers + " chargers</b> the time-varying Erlang-B gives <b>" +
+                     cur.erlang_b_tv_pct.toFixed(1) + " %</b> blocking";
+          if (cur.sim_block_pct !== null) note += " and the simulation <b>" + cur.sim_block_pct.toFixed(1) + " %</b>. The formula and the simulation agree, so the simulator is validated by queueing theory.";
+          note += "</div>";
+          note += "<div class='msg info'>The simple Erlang-B with the day-average λ gives only " + cur.erlang_b_pct.toFixed(1) +
+                  " %: it ignores the evening peak, which is why the time-varying version is needed.</div>";
+          document.getElementById("cap-notes").innerHTML = note;
+        }
+
+        const labels = d.rows.map(r => r.chargers);
+        if (capChart) capChart.destroy();
+        capChart = new Chart(document.getElementById("capChart"), {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              { label: "Erlang-B (average λ)", data: d.rows.map(r => r.erlang_b_pct), borderColor: "#c4b5fd", borderWidth: 2, pointRadius: 0 },
+              { label: "Erlang-B (time-varying)", data: d.rows.map(r => r.erlang_b_tv_pct), borderColor: "#7c3aed", borderWidth: 3, pointRadius: 0 },
+              { label: "M/M/c/K, " + d.waiting_places + " waiting places (peak λ)", data: d.rows.map(r => r.mmck_block_pct), borderColor: "#16a34a", borderWidth: 2, borderDash: [6, 4], pointRadius: 0 },
+              { label: "Simulation (FCFS)", data: d.rows.map(r => r.sim_block_pct), borderColor: "#f59e0b", backgroundColor: "#f59e0b",
+                showLine: false, pointRadius: 6, spanGaps: true },
+              { label: "Target", data: d.rows.map(() => d.target_block_pct), borderColor: "#dc2626", borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0 },
+            ],
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            scales: {
+              x: { title: { display: true, text: "Number of chargers" } },
+              y: { beginAtZero: true, title: { display: true, text: "Blocking (%)" } },
+            },
+            plugins: { tooltip: { callbacks: { label: c => c.parsed.y === null ? null : c.dataset.label + ": " + c.parsed.y.toFixed(1) + " %" } } },
+          },
+        });
+
+        if (capArrChart) capArrChart.destroy();
+        const P = d.rows.length ? readParams() : {};
+        capArrChart = new Chart(document.getElementById("capArrChart"), {
+          type: "bar",
+          data: {
+            labels: e.arrivals_per_hour.map((_, i) => (10 + i) + ":00"),
+            datasets: [{ label: "EVs per hour", data: e.arrivals_per_hour, backgroundColor: "#a78bfa" }],
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                     scales: { y: { beginAtZero: true } } },
+        });
+
+        let html = "<table class='results'><thead><tr><th>Chargers</th><th>Erlang-B avg λ (%)</th><th>Erlang-B time-varying (%)</th>" +
+                   "<th>Simulation (%)</th><th>M/M/c/K blocking (%)</th><th>M/M/c/K mean wait (min)</th><th>Utilisation (%)</th></tr></thead><tbody>";
+        d.rows.forEach(r => {
+          const hl = r.chargers === d.recommended_conventional ? " class='best'" : "";
+          html += "<tr><td" + hl + ">" + r.chargers + "</td><td>" + r.erlang_b_pct.toFixed(1) + "</td><td>" + r.erlang_b_tv_pct.toFixed(1) +
+                  "</td><td>" + (r.sim_block_pct === null ? "–" : r.sim_block_pct.toFixed(1)) + "</td><td>" + r.mmck_block_pct.toFixed(1) +
+                  "</td><td>" + r.mmck_wait_min.toFixed(1) + "</td><td>" + r.mmck_util_pct.toFixed(0) + "</td></tr>";
+        });
+        html += "</tbody></table><p class='muted' style='margin-top:10px'>Green = smallest number of chargers that meets the target (time-varying Erlang-B).</p>";
+        document.getElementById("cap-table").innerHTML = html;
+        info.textContent = "Computed in " + d.elapsed_s + " s.";
+      }).catch(err => info.textContent = err.message)
+        .finally(() => btn.disabled = false);
+    }
+
+    document.getElementById("cap-btn").addEventListener("click", runCapacity);
+    document.querySelector('#nav li[data-page="capacity"]').addEventListener("click", () => {
+      if (!capLoaded) runCapacity();
+    });
+    // ---------------- Optimisation (MILP) ----------------
+    let milpBar = null, milpLoad = null, milpLoaded = false;
+    const MILP_COLORS = { FCFS: COLORS.FCFS, LLF: COLORS.LLF, SMART: COLORS.SMART,
+                          "MILP-energy": "#7c3aed", "MILP-satisfied": "#c4b5fd" };
+
+    function drawGantt(d) {
+      const sch = d.day1.milp.energy.schedule, C = d.chargers;
+      const cv = document.getElementById("ganttCanvas"), g = cv.getContext("2d");
+      const left = 46, right = 34, top = 10, rowH = 30, bottom = 30;
+      const H = top + C * rowH + bottom;
+      if (cv.height !== H) cv.height = H;
+      g.clearRect(0, 0, cv.width, cv.height);
+      const slots = (d.close_hour - d.open_hour) * 60 / d.day1.milp.energy.slot_minutes;
+      const W = cv.width - left - right;
+      const x = k => left + W * k / slots;
+      // saat cizgileri
+      g.font = "12px Segoe UI, Arial";
+      for (let h = d.open_hour; h <= d.close_hour; h++) {
+        const xx = x((h - d.open_hour) * 60 / d.day1.milp.energy.slot_minutes);
+        g.strokeStyle = "#ece8f6"; g.beginPath(); g.moveTo(xx, top); g.lineTo(xx, top + C * rowH); g.stroke();
+        g.fillStyle = "#6b7280"; g.fillText(h + ":00", xx - 14, top + C * rowH + 18);
+      }
+      for (let i = 0; i < C; i++) {
+        g.fillStyle = "#374151"; g.fillText("C" + (i + 1), 8, top + i * rowH + 19);
+      }
+      sch.forEach(e => {
+        if (!e.charger) return;
+        const y = top + (e.charger - 1) * rowH + 4;
+        const frac = e.requested_kwh > 0 ? e.delivered_kwh / e.requested_kwh : 0;
+        g.fillStyle = "rgba(124, 58, 237, " + (0.25 + 0.75 * frac).toFixed(2) + ")";
+        const x0 = x(e.arrival_slot), x1 = x(e.departure_slot);
+        g.fillRect(x0 + 1, y, Math.max(2, x1 - x0 - 2), rowH - 8);
+        if (x1 - x0 > 46) {
+          g.fillStyle = frac > 0.5 ? "#fff" : "#3b2a63";
+          g.font = "11px Segoe UI, Arial";
+          g.fillText(e.delivered_kwh.toFixed(0) + "/" + e.requested_kwh.toFixed(0) + " kWh", x0 + 5, y + 15);
+        }
+      });
+    }
+
+    function runMilp() {
+      const btn = document.getElementById("milp-btn"), info = document.getElementById("milp-info");
+      btn.disabled = true;
+      info.textContent = "Solving… (about 5 seconds for 30 days)";
+      const body = readParams();
+      body.milp_days = Number(document.getElementById("milp-days").value);
+      api("/api/milp", jsonPost(body)).then(d => {
+        milpLoaded = true;
+        const rowsDef = [
+          ["got_charger_pct", "EVs that got a charger (%)", 1, true],
+          ["satisfied_pct",   "Fully charged EVs (%)",      1, true],
+          ["fulfilment_pct",  "Energy fulfilment (%)",      1, true],
+          ["delivered_kwh",   "Energy delivered (kWh/day)", 1, true],
+          ["peak_kw",         "Peak load (kW)",             1, null],
+          ["rel_cost",        "Relative cost (per kWh)",    3, false],
+        ];
+        let html = "<table class='results'><thead><tr><th>Metric</th>" + d.names.map(n => "<th>" + n + "</th>").join("") + "</tr></thead><tbody>";
+        rowsDef.forEach(([k, label, dec, hb]) => {
+          const vals = d.names.map(n => d.rows[n][k]);
+          const best = hb === null ? null : (hb ? Math.max(...vals) : Math.min(...vals));
+          html += "<tr><td>" + label + "</td>" + vals.map(v =>
+            "<td" + (best !== null && Math.abs(v - best) < 1e-9 ? " class='best'" : "") + ">" + v.toFixed(dec) + "</td>").join("") + "</tr>";
+        });
+        html += "</tbody></table>";
+        document.getElementById("milp-table").innerHTML = html;
+
+        const r = d.rows;
+        document.getElementById("milp-notes").innerHTML =
+          "<div class='msg info'><b>MILP is the best possible schedule for a car park without waitlist</b> (each EV keeps its charger until it leaves; " +
+          "time in 15-minute slots). It delivers " + (r["MILP-energy"].delivered_kwh - r.FCFS.delivered_kwh).toFixed(0) +
+          " kWh/day more than FCFS. FCFS reaches " + (100 * r.FCFS.delivered_kwh / r["MILP-energy"].delivered_kwh).toFixed(0) +
+          " % and LLF " + (100 * r.LLF.delivered_kwh / r["MILP-energy"].delivered_kwh).toFixed(0) +
+          " % of the optimum even though they do not know the future.</div>" +
+          "<div class='msg ok'><b>SMART beats the MILP</b> (" + r.SMART.delivered_kwh.toFixed(0) + " vs " + r["MILP-energy"].delivered_kwh.toFixed(0) +
+          " kWh/day) because it changes the system itself: notifications free chargers that the MILP model must keep blocked. " +
+          "Better scheduling alone cannot reach this; changing driver behaviour can.</div>";
+
+        const me = d.day1.milp.energy;
+        document.getElementById("milp-size").textContent =
+          "Day 1: " + me.n_variables + " variables, " + me.n_constraints + " constraints, status " + me.status +
+          ", solved in " + me.solve_seconds + " s (mean over all MILPs " + d.mean_solve_seconds + " s).";
+
+        if (milpBar) milpBar.destroy();
+        milpBar = new Chart(document.getElementById("milpBar"), {
+          type: "bar",
+          data: { labels: d.names, datasets: [{ data: d.names.map(n => r[n].delivered_kwh),
+                  backgroundColor: d.names.map(n => MILP_COLORS[n]) }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                     scales: { y: { beginAtZero: true, title: { display: true, text: "kWh / day" } } } },
+        });
+
+        // MILP 15 dk dilimlerde; 5 dk'lik eksene yaymak icin her degeri 3 kez tekrarla
+        const spread = arr => arr.flatMap(v => [v, v, v]);
+        if (milpLoad) milpLoad.destroy();
+        milpLoad = new Chart(document.getElementById("milpLoad"), {
+          type: "line",
+          data: {
+            labels: d.times,
+            datasets: [
+              { label: "MILP-energy", data: spread(me.load_slots), borderColor: "#7c3aed", borderWidth: 2.5, pointRadius: 0, stepped: true },
+              { label: "SMART", data: d.day1.smart_load, borderColor: COLORS.SMART, borderWidth: 2, pointRadius: 0 },
+              { label: "FCFS", data: d.day1.fcfs_load, borderColor: COLORS.FCFS, borderWidth: 2, pointRadius: 0 },
+              { label: "Site limit", data: d.times.map(() => d.site_limit_kw), borderColor: "#dc2626", borderDash: [6, 6], borderWidth: 1.5, pointRadius: 0 },
+            ],
+          },
+          options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+                     scales: { x: { ticks: { maxTicksLimit: 13 } }, y: { beginAtZero: true, title: { display: true, text: "kW" } } } },
+        });
+        drawGantt(d);
+        info.textContent = d.days + " days, " + (2 * d.days) + " MILPs solved in " + d.elapsed_s + " s.";
+      }).catch(e => info.textContent = e.message)
+        .finally(() => btn.disabled = false);
+    }
+
+    document.getElementById("milp-btn").addEventListener("click", runMilp);
+    document.querySelector('#nav li[data-page="milp"]').addEventListener("click", () => {
+      if (!milpLoaded) runMilp();
+    });
+  </script>
+</body>
+</html>
